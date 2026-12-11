@@ -17,8 +17,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.Map;
 import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class GhostBlockFixer extends JavaPlugin implements Listener {
 
@@ -36,7 +37,8 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
     private long cooldownMs;
     private boolean anchorFixEnabled;
     private boolean debug;
-    private final WeakHashMap<UUID, Long> cooldowns = new WeakHashMap<>();
+    // "uuid:x:y:z" -> son senkron zamanı (paket içindeki blok pozisyonuna göre)
+    private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -105,9 +107,20 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
             @Override
             public void onPacketReceiving(PacketEvent event) {
                 final Player player = event.getPlayer();
-                if (player == null || isOnCooldown(player)) return;
+                if (player == null) return;
 
-                setCooldown(player);
+                // Paketin hedef blok pozisyonunu oku; pozisyona göre cooldown tutuyoruz.
+                // Eski global cooldown, hızlı kazarken (ghost block'ların en sık
+                // oluştuğu an) sync'i atlıyordu ve fix'i fiilen etkisiz kılıyordu.
+                String posKey;
+                try {
+                    posKey = event.getPacket().getBlockPositionModifier().read(0).toString();
+                } catch (Exception ex) {
+                    posKey = "any"; // Pozisyon okunamadıysa oyuncu bazlı düş
+                }
+
+                if (isOnCooldown(player, posKey)) return;
+                setCooldown(player, posKey);
 
                 Bukkit.getScheduler().runTaskLater(GhostBlockFixer.this, () -> {
                     if (player.isOnline()) {
@@ -121,7 +134,9 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
     @EventHandler
     public void onPlayerMove(PlayerMoveEvent event) {
         if (!anchorFixEnabled) return;
-        
+
+        if (event.getTo() == null) return;
+
         if (event.getFrom().getBlockX() == event.getTo().getBlockX() &&
             event.getFrom().getBlockY() == event.getTo().getBlockY() &&
             event.getFrom().getBlockZ() == event.getTo().getBlockZ()) {
@@ -158,12 +173,20 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
         }
     }
 
-    private boolean isOnCooldown(Player player) {
-        return cooldowns.containsKey(player.getUniqueId()) &&
-                (System.currentTimeMillis() - cooldowns.get(player.getUniqueId()) < cooldownMs);
+    private boolean isOnCooldown(Player player, String posKey) {
+        Long last = cooldowns.get(keyOf(player, posKey));
+        return last != null && (System.currentTimeMillis() - last < cooldownMs);
     }
 
-    private void setCooldown(Player player) {
-        cooldowns.put(player.getUniqueId(), System.currentTimeMillis());
+    private void setCooldown(Player player, String posKey) {
+        // Haritanın sınırsız büyümesini engellemek için basit üst limit
+        if (cooldowns.size() > 4096) {
+            cooldowns.clear();
+        }
+        cooldowns.put(keyOf(player, posKey), System.currentTimeMillis());
+    }
+
+    private String keyOf(Player player, String posKey) {
+        return player.getUniqueId() + ":" + posKey;
     }
 }

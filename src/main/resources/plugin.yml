@@ -1,5 +1,5 @@
 name: GhostBlockFixer
-version: 1.1.0
+version: 1.1.1
 main: com.ghostfixer.GhostBlockFixer
 api-version: 1.13
 depend: [ProtocolLib]
