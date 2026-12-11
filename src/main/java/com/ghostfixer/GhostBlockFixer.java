@@ -118,10 +118,27 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
     }
 
     private void registerPacketListeners() {
+        // 1.17+ üzerinde BLOCK_PLACE paketi kaldırıldı; yerleştirme artık
+        // USE_ITEM paketiyle geliyor. Sadece sunucu sürümünün desteklediği
+        // paketleri kaydediyoruz ki modern sürümlerde kayıt hatası olmasın.
+        List<PacketType> types = new ArrayList<>();
+        for (PacketType type : new PacketType[]{
+                PacketType.Play.Client.BLOCK_DIG,
+                PacketType.Play.Client.BLOCK_PLACE,
+                PacketType.Play.Client.USE_ITEM}) {
+            if (type.isSupported()) {
+                types.add(type);
+            }
+        }
+
+        if (types.isEmpty()) {
+            getLogger().warning("No supported block interaction packets found; packet listener disabled.");
+            return;
+        }
+
         ProtocolLibrary.getProtocolManager().addPacketListener(new PacketAdapter(this,
                 ListenerPriority.HIGHEST,
-                PacketType.Play.Client.BLOCK_PLACE,
-                PacketType.Play.Client.BLOCK_DIG) {
+                types.toArray(new PacketType[0])) {
             @Override
             public void onPacketReceiving(PacketEvent event) {
                 final Player player = event.getPlayer();
