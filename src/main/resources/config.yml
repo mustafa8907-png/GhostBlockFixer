@@ -12,5 +12,21 @@ cooldown-ms: 50
 # Ghost Anchor and more...
 enable-ghost-anchor-fix: true
 
+# Should blocks around the player be re-sent when they enter a new chunk?
+# Fixes ghost blocks caused by chunk loading. (Costs some packets per chunk change)
+chunk-enter-fix: true
+
+# Radius (in blocks) of the chunk-enter resync cube around the player. (1-8)
+chunk-fix-radius: 4
+
+# Minimum time in milliseconds between chunk-enter resyncs per player.
+chunk-fix-interval-ms: 1000
+
+# Should ghost blocks be fixed after explosions (TNT, creeper, beds)?
+explosion-fix: true
+
+# Should ghost blocks be fixed after piston extend/retract?
+piston-fix: true
+
 # Show debug messages in the console? (Useful for testing)
 debug-messages: false
