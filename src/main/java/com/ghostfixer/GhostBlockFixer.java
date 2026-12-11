@@ -271,7 +271,8 @@ public class GhostBlockFixer extends JavaPlugin implements Listener {
     // BLOCK_DIG paketinde kırma aşamasını okur: sadece START ve STOP anlamlıdır
     private boolean isRelevantDigStatus(com.comphenix.protocol.events.PacketContainer packet) {
         try {
-            EnumWrappers.PlayerDigType type = packet.getEnumPlayerDiggingTypeModifier().read(0);
+            EnumWrappers.PlayerDigType type =
+                    packet.getEnumModifier(EnumWrappers.PlayerDigType.class, 0).read(0);
             return type == EnumWrappers.PlayerDigType.START_DESTROY_BLOCK
                     || type == EnumWrappers.PlayerDigType.STOP_DESTROY_BLOCK;
         } catch (Exception ignored) {
